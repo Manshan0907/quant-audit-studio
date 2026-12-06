@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quant Audit Studio — Backtest Forensics & Microstructure Lab</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">QA</div>
+      <div>
+        <h1 id="ui-title">Quant Audit Studio</h1>
+        <p id="ui-subtitle" class="subtitle">Zero-Backend Client-Side Forensics &amp; Microstructure Precision Lab</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <nav class="tabs" role="tablist">
+        <button id="tab-btn-limits" class="tab-btn active" data-tab="limits">1. Limit &amp; IEEE-754 Lab</button>
+        <button id="tab-btn-forensics" class="tab-btn" data-tab="forensics">2. Outlier &amp; Monte Carlo</button>
+        <button id="tab-btn-clock" class="tab-btn" data-tab="clock">3. T+1 &amp; Cash Clock</button>
+      </nav>
+      <button id="lang-toggle" class="btn-outline" type="button">中文 / EN</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- TAB 1: LIMIT PRICE & IEEE-754 TRAP LAB -->
+    <section id="panel-limits" class="panel active">
+      <div class="grid-2">
+        <div class="card">
+          <h2 id="ui-lim-heading">Exchange Half-Up vs. Naive Binary Float</h2>
+          <p id="ui-lim-desc" class="muted">
+            Standard binary floating-point math frequently misprices *.x5 limit-down prices by 0.01 RMB.
+            Test any pre-close price or pick a detected trap below.
+          </p>
+          <div class="form-grid">
+            <label>
+              <span id="ui-lbl-preclose">Pre-Close Price (RMB)</span>
+              <input id="input-preclose" type="number" step="0.01" min="0.10" value="11.45" />
+            </label>
+            <label>
+              <span id="ui-lbl-board">Trading Board</span>
+              <select id="input-board">
+                <option value="10">Main Board (+/-10%)</option>
+                <option value="20">ChiNext / STAR (+/-20%)</option>
+                <option value="30">BSE (+/-30%)</option>
+                <option value="5">ST / *ST (+/-5%)</option>
+              </select>
+            </label>
+            <label>
+              <span id="ui-lbl-refpx">Live Ask1 / Bid1 Ref (for 2% Cage)</span>
+              <input id="input-refpx" type="number" step="0.01" min="0.10" value="11.50" />
+            </label>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-label" id="ui-lbl-exact-up">Exact Up Limit</div>
+              <div class="kpi-value emerald" id="res-exact-up">12.60</div>
+              <div class="kpi-sub" id="res-float-up">Float: 12.60</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label" id="ui-lbl-exact-down">Exact Down Limit</div>
+              <div class="kpi-value" id="res-exact-down">10.31</div>
+              <div class="kpi-sub" id="res-float-down">Float: 10.30 (Mismatch)</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label" id="ui-lbl-buy-cage">Buy 2% Price Cage Max</div>
+              <div class="kpi-value cyan" id="res-buy-cage">11.73</div>
+              <div class="kpi-sub" id="res-buy-rule">max(floor(ref*1.02), ref+0.10)</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label" id="ui-lbl-sell-cage">Sell 2% Price Cage Min</div>
+              <div class="kpi-value amber" id="res-sell-cage">11.27</div>
+              <div class="kpi-sub" id="res-sell-rule">min(ceil(ref*0.98), ref-0.10)</div>
+            </div>
+          </div>
+
+          <div id="lim-alert-box" class="alert-banner warning">
+            IEEE-754 1-cent mismatch detected! Naive float math underprices the limit-down floor by 0.01 RMB.
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header-row">
+            <h2 id="ui-trap-heading">1-Cent Float Trap Scanner</h2>
+            <button id="btn-scan-traps" class="btn-primary" type="button">Scan 1.00 - 30.00</button>
+          </div>
+          <p id="ui-trap-desc" class="muted">Click any row to load that price into the precision inspector.</p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th id="th-pre">Pre-Close</th>
+                  <th id="th-exact">Exact Up / Down</th>
+                  <th id="th-naive">Float Up / Down</th>
+                  <th id="th-flag">Trap Side</th>
+                </tr>
+              </thead>
+              <tbody id="trap-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: OUTLIER FORENSICS & MONTE CARLO -->
+    <section id="panel-forensics" class="panel">
+      <div class="grid-sidebar">
+        <div class="card">
+          <h2 id="ui-for-heading">Trade Log &amp; Stress Controls</h2>
+          <div class="preset-row">
+            <button id="preset-healthy" class="btn-chip active" type="button">Healthy Edge</button>
+            <button id="preset-outlier" class="btn-chip" type="button">Single-Outlier Mirage</button>
+            <button id="preset-volatile" class="btn-chip" type="button">High-Beta Momentum</button>
+          </div>
+          <label class="block-label">
+            <span id="ui-lbl-csv">Trade Returns CSV (<code>date, ret_pct</code> or <code>date, sym, ret_pct</code>)</span>
+            <textarea id="input-trades-csv" rows="10" spellcheck="false"></textarea>
+          </label>
+          <div class="slider-row">
+            <label for="input-mc-trials">
+              <span id="ui-lbl-trials">Monte Carlo Trials:</span>
+              <strong id="lbl-mc-val">2000</strong>
+            </label>
+            <input id="input-mc-trials" type="range" min="500" max="5000" step="500" value="2000" />
+          </div>
+          <button id="btn-run-forensics" class="btn-primary full-width" type="button">Run Forensic Audit</button>
+          <div id="for-verdict-box" class="alert-banner success">PASS: Strategy survives leave-top-2 and t-stat checks.</div>
+        </div>
+
+        <div class="stack-col">
+          <div class="kpi-grid-6">
+            <div class="kpi-card">
+              <div class="kpi-label" id="ui-k-ret">Full Compound</div>
+              <div class="kpi-value emerald" id="k-full-ret">+0.0%</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label" id="ui-k-mdd">Max Drawdown</div>
+              <div class="kpi-value amber" id="k-mdd">0.0%</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label" id="ui-k-tstat">t-stat / p-val</div>
+              <div class="kpi-value" id="k-tstat">+0.00</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label" id="ui-k-ex1">Ex-Top-1 Trade</div>
+              <div class="kpi-value" id="k-ex1">+0.0%</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label" id="ui-k-ex2">Ex-Top-2 Trades</div>
+              <div class="kpi-value" id="k-ex2">+0.0%</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label" id="ui-k-mc">MC Positive %</div>
+              <div class="kpi-value cyan" id="k-mc">0.0%</div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <h3 id="ui-chart-eq">Equity Curve: Full vs. Ex-Top-1 vs. Ex-Top-2</h3>
+              <canvas id="canvas-equity" width="520" height="250"></canvas>
+            </div>
+            <div class="card">
+              <h3 id="ui-chart-mc">Single-Slot Monte Carlo Distribution</h3>
+              <canvas id="canvas-mc" width="520" height="250"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: T+1 & PHYSICAL CASH CLOCK -->
+    <section id="panel-clock" class="panel">
+      <div class="card">
+        <div class="card-header-row">
+          <div>
+            <h2 id="ui-clk-heading">Physical Execution Clock &amp; T+1 Audit</h2>
+            <p id="ui-clk-desc" class="muted">
+              Verify whether simulated fills respect A-share T+1 settlement and physical intraday cash release windows.
+            </p>
+          </div>
+          <div class="preset-row">
+            <button id="clk-preset-valid" class="btn-chip active" type="button">Valid: 09:25 Sell -> 09:33 Buy</button>
+            <button id="clk-preset-leak" class="btn-chip" type="button">Leak: 14:55 Sell -> 09:33 Buy</button>
+            <button id="clk-preset-t1" class="btn-chip" type="button">Invalid: Same-Day T+1 + Limit-Down</button>
+          </div>
+        </div>
+
+        <label class="block-label">
+          <span id="ui-lbl-events">Execution Events (<code>date,time,side,symbol,qty,sealed_ld</code>)</span>
+          <textarea id="input-clock-events" rows="6" spellcheck="false"></textarea>
+        </label>
+        <button id="btn-run-clock" class="btn-primary" type="button">Audit Physical Clock</button>
+
+        <div id="clk-status-box" class="alert-banner success">PASS: Zero settlement or cash-clock violations.</div>
+        <ul id="clk-violations-list" class="violations-list"></ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>Quant Audit Studio · Pure Client-Side HTML5/JS (Zero Data Leaves Your Browser)</span>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
